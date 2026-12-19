@@ -303,6 +303,14 @@ body.has-dict .mic{display:inline-flex}
 .podium p{margin:8px 0 0;opacity:.9;font-size:15px}
 .podium .big{font-size:28px;font-weight:700;margin-top:12px}
 .rrow{display:grid;grid-template-columns:3em minmax(0,1fr) 9em;gap:14px;align-items:start;padding:16px 0;border-top:1.5px solid var(--line)}
+.podium{display:block;width:100%;text-align:left;border:0;font:inherit;cursor:pointer}
+.podium .podhint{display:block;margin-top:8px;font-size:13px;opacity:.8}
+.rtitle{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:inline-flex;gap:8px;align-items:baseline}
+.rtitle:hover{color:var(--acc)}
+.chev{font-size:16px;color:var(--acc)}
+.rdet{margin-top:8px;background:var(--soft);border-radius:12px;padding:10px 14px}
+.rdet .dl{margin-top:4px}
+.tile.flash{box-shadow:0 0 0 4px var(--pop);transition:box-shadow .3s}
 .rrow .n{font-family:Spectral,serif;font-size:28px;color:var(--acc);line-height:1}
 .rrow h3{font-size:21px}
 .tot{text-align:right}
@@ -356,7 +364,7 @@ const complete=r=>!!r&&CRIT.every(c=>valid(r[c.k]));
 let api=true,me=ls.get('pf-me')||'',pin=ls.get('pf-pin')||'',role='',loaded=false,lastSync=0,busy=0;
 let team=[],everyone=[],problems=new Map(),scores=new Map(),ranking=null,revealed=false;
 const drafts=new Map(),pending=new Map(),timers=new Map();
-let confirmDel=null,confirmReveal=false,dict=null;
+let openRank=new Set(),flashId=null,confirmDel=null,confirmReveal=false,dict=null;
 
 /* ---------- routing ---------- */
 function route(){
@@ -428,7 +436,7 @@ function renderList(){
   const list=f==='todo'?todo:f==='done'?doneL:ps.slice().reverse();
   if(!list.length){$('plist').innerHTML=`<div class="empty">${!pin?'Tap your name at the top and enter your PIN to see the team’s ideas.':!loaded?'Loading…':!ps.length?'No ideas yet. Add one on the Add a problem tab.':f==='todo'?'You’ve scored everything. Nice work!':'Nothing here yet.'}</div>`;return}
   $('plist').innerHTML=list.map(p=>{const d=doneBy(p.id),mine=inTeam&&myDone(p.id);
-    return `<article class="card tile" style="--ac:${colorOf(p.author)}">
+    return `<article class="card tile${flashId===p.id?' flash':''}" id="t-${esc(p.id)}" style="--ac:${colorOf(p.author)}">
     <div class="tl"><span class="by"><i></i>${esc(p.author||'someone')}</span>${inTeam?`<span class="st ${mine?'ok':'todo'}">${mine?'Scored ✓':'To score'}</span>`:''}</div>
     <h3>${esc(p.title)}</h3>
     <p>${esc(p.what)}</p>
@@ -769,6 +777,15 @@ function saveScore(k){
   }).then(ok=>{if(!ok)status('A score didn’t save. Tap it again to retry.');renderAll()});
 }
 /* ---------- ranking view ---------- */
+function ideaDetails(p){return `<dl class="dl">
+      <dt>The problem</dt><dd>${esc(p.what)||'—'}</dd>
+      <dt>Who has it</dt><dd>${esc(p.who)||'—'}</dd>
+      <dt>How many</dt><dd>${esc(p.size)||'—'}</dd>
+      <dt>How often</dt><dd>${esc(p.often)||'—'}</dd>
+      <dt>How big</dt><dd>${esc(p.big)||'—'}</dd>
+      <dt>Today</dt><dd>${esc(p.today)||'—'}</dd>
+      <dt>Why we care</dt><dd>${esc(p.why)||'—'}</dd>
+    </dl>`}
 function renderRanking(){
   $('weights').innerHTML=CRIT.map(c=>`<span>${c.n} · ${Math.round(c.w*100)}%</span>`).join('');
   $('rankwarn').innerHTML='';
@@ -793,20 +810,29 @@ function renderRanking(){
       :`<div class="warn">Your mentor opened the results early: ${totalIn} of ${totalNeeded} scores are in.</div>`;
   $('rankhead').textContent=ranked.length?`Current leader: ${ranked[0].p.title}`:'Ranking';
   $('ranksub').textContent=ranked.length?`${ranked.length} problem${ranked.length>1?'s':''} ranked. Weighted score out of 5, using these weights:`:'No finished scores yet.';
-  $('top3').innerHTML=ranked.slice(0,3).map((x,i)=>`<div class="podium"><div class="rk">#${i+1}</div><h3>${esc(x.p.title)}</h3><p>${esc(x.p.who)}</p><div class="big">${x.s.total.toFixed(2)} / 5</div></div>`).join('');
-  const row=(x,i)=>`<div class="rrow"><div class="n">${i+1}</div><div>
-      <h3>${esc(x.p.title)}</h3>
+  $('top3').innerHTML=ranked.slice(0,3).map((x,i)=>`<button type="button" class="podium" data-ropen="${esc(x.p.id)}" data-jump="1"><div class="rk">#${i+1}</div><h3>${esc(x.p.title)}</h3><p>${esc(x.p.who)}</p><div class="big">${x.s.total.toFixed(2)} / 5</div><span class="podhint">Tap for details</span></button>`).join('');
+  const row=(x,i)=>{const op=openRank.has(x.p.id);return `<div class="rrow${op?' open':''}" id="r-${esc(x.p.id)}"><div class="n">${i+1}</div><div>
+      <h3><button type="button" class="rtitle" data-ropen="${esc(x.p.id)}" aria-expanded="${op}">${esc(x.p.title)}<span class="chev" aria-hidden="true">${op?'▴':'▾'}</span></button></h3>
       <div class="meta">Added by ${esc(x.p.author||'someone')} · ${x.d.done.length} of ${team.length} team members voted</div>
-      <p style="margin:8px 0 0;font-size:15px">${esc(x.p.what)}</p>
+      ${op?`<div class="rdet">${ideaDetails(x.p)}<button type="button" class="linkbtn" data-gotoidea="${esc(x.p.id)}">See it in the team’s ideas →</button></div>`:`<p style="margin:8px 0 0;font-size:15px">${esc(x.p.what)}</p>`}
       <div class="cbars">${CRIT.map(c=>`<div>${c.n}<div class="bar"><i style="width:${(x.s.avg[c.k]/5*100).toFixed(0)}%"></i></div>${x.s.avg[c.k].toFixed(1)}</div>`).join('')}</div>
       ${x.s.n>1&&x.s.spread>=1.2?`<div class="flag">Big disagreement: worth talking about</div>`:''}
       <details><summary>See each person’s scores</summary><div class="scroll"><table><thead><tr><th>Who</th>${CRIT.map(c=>`<th>${c.n}</th>`).join('')}<th>Total</th></tr></thead><tbody>
         ${x.s.per.map(q=>`<tr><td>${esc(q.who)}</td>${CRIT.map(c=>`<td>${q.r[c.k]}</td>`).join('')}<td><b>${q.t.toFixed(2)}</b></td></tr>`).join('')}
       </tbody></table></div></details>
-    </div><div class="tot"><b>${x.s.total.toFixed(2)}</b><span class="muted"> / 5</span><div class="bar"><i style="width:${(x.s.total/5*100).toFixed(0)}%"></i></div></div></div>`;
+    </div><div class="tot"><b>${x.s.total.toFixed(2)}</b><span class="muted"> / 5</span><div class="bar"><i style="width:${(x.s.total/5*100).toFixed(0)}%"></i></div></div></div>`};
   $('rlist').innerHTML=ranked.map(row).join('')
-    +(waiting.length?`<h3 style="font-size:22px;margin-top:32px">Waiting for scores</h3><p class="muted" style="margin:4px 0 0">${waiting.map(x=>esc(x.p.title)).join(' · ')}</p>`:'');
+    +(waiting.length?`<h3 style="font-size:22px;margin-top:32px">Waiting for scores</h3><p class="muted" style="margin:4px 0 0">${waiting.map(x=>`<button type="button" class="linkbtn" style="padding:0" data-gotoidea="${esc(x.p.id)}">${esc(x.p.title)}</button>`).join(' · ')}</p>`:'');
 }
+function gotoIdea(id){sc.view='list';scf='all';flashId=id;location.hash='#score';renderScore();
+  requestAnimationFrame(()=>{const t=document.getElementById('t-'+id);if(t){const dd=t.querySelector('details');if(dd)dd.open=true;t.scrollIntoView({behavior:'smooth',block:'center'})}});
+  setTimeout(()=>{flashId=null;const t=document.getElementById('t-'+id);t&&t.classList.remove('flash')},2600)}
+['rlist','top3'].forEach(box=>$(box).addEventListener('click',e=>{
+  const g=e.target.closest('[data-gotoidea]');if(g){gotoIdea(g.dataset.gotoidea);return}
+  const b=e.target.closest('[data-ropen]');if(!b)return;const id=b.dataset.ropen;
+  if(b.dataset.jump){openRank.add(id);renderRanking();const r=document.getElementById('r-'+id);r&&r.scrollIntoView({behavior:'smooth',block:'start'});return}
+  openRank.has(id)?openRank.delete(id):openRank.add(id);renderRanking();
+}));
 $('lockbox').addEventListener('click',e=>{const r=e.target.dataset.reveal;if(!r)return;if(r==='ask')confirmReveal=true;if(r==='no')confirmReveal=false;
   if(r==='yes'||r==='hide'){confirmReveal=false;enqueue(async()=>{const x=await rpc('set_reveal',{p_name:me,p_pin:pin,p_reveal:r==='yes'});if(!x.ok)throw {message:errText(x.error)};await load()},'Saving…');return}
   renderRanking()});
