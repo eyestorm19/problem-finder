@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Problem finder</title>
+<meta name="claude:search" content="A team workspace for the first step of a student startup pitch challenge. Students swipe through inspiration cards, then capture a problem one playful question card at a time, score each problem on weighted criteria, and see a ranked dashboard once everyone has voted. Works like a discovery game, idea board and scoring sheet in one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Spectral:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d5a66,#a3a2b5);--line:light-dark(#e3e3ea,#262838);--soft:light-dark(#f3f4fb,#161828);--acc:light-dark(#1d2bd8,#7d87ff);--accInk:#fff;--warn:light-dark(#b3261e,#ff8a80);--pop:light-dark(#ff5a36,#ff7a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.topbar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1.5px solid var(--line)}
+.topbar .row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding-top:8px;padding-bottom:8px}
+.brand{font-family:Fredoka,Inter,sans-serif;font-weight:600;font-size:20px;color:var(--acc);white-space:nowrap;display:flex;align-items:center;gap:8px}
+.brand i{width:14px;height:14px;border-radius:4px;background:var(--pop);transform:rotate(12deg)}
+nav#tabs{display:flex;gap:4px;background:var(--soft);border-radius:999px;padding:4px}
+nav#tabs a{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;font-weight:600;font-size:15px;color:var(--mute);text-decoration:none;white-space:nowrap}
+nav#tabs a[aria-current=page]{background:var(--acc);color:#fff}
+nav#tabs a b{min-width:20px;padding:0 6px;border-radius:999px;background:var(--line);color:var(--ink);font-size:12px;text-align:center}
+nav#tabs a[aria-current=page] b{background:rgba(255,255,255,.25);color:#fff}
+.me{margin-left:auto;display:flex;align-items:center;gap:6px}
+.me .lbl{font-size:14px;color:var(--mute);font-weight:600}
+.av{height:40px;min-width:40px;border-radius:999px;border:2px solid var(--ac);background:transparent;color:var(--ac);font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px;padding:0 3px}
+.av i{font-style:normal;width:30px;height:30px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center}
+.av[aria-pressed=true]{background:var(--ac);color:#fff;padding-right:14px;gap:8px}
+.av[aria-pressed=true] i{background:#fff;color:var(--ac)}
+.icon{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);font-size:18px;flex:none}
+.statusline{font-size:13px;color:var(--mute);padding-top:6px}
+.statusline:empty{display:none}
+@media(max-width:760px){.topbar nav#tabs{order:3;width:100%}nav#tabs a{flex:1;justify-content:center;padding:0 6px;font-size:14px}.me .lbl{display:none}.av .nm{display:none}.av[aria-pressed=true]{padding-right:3px;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ac)}.brand{font-size:18px}}
+</style>
+<header class="topbar">
+  <div class="wrap row">
+    <div class="brand"><i></i>Problem finder</div>
+    <nav id="tabs" aria-label="Sections">
+      <a href="#add" data-v="add">Add <b id="c-add">0</b></a>
+      <a href="#score" data-v="score">Score <b id="c-score">0/0</b></a>
+      <a href="#ranking" data-v="ranking">Ranking</a>
+    </nav>
+    <div class="me"><span class="lbl" id="melbl">I’m</span><div id="names" style="display:contents"></div><button type="button" class="icon" id="refresh" aria-label="Refresh" title="Refresh">↻</button></div>
+  </div>
+</header>
+<div class="wrap"><div class="statusline" id="status" role="status">Loading…</div><span id="synced" hidden></span></div>
+
+<style>
+main{padding:20px 0 60px}
+.view[hidden]{display:none}
+.guide{margin:16px 0 0;border:1.5px solid var(--line);border-radius:14px;padding:10px 16px}
+.guide td:first-child{font-weight:600;white-space:nowrap}
+.anchor{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.draft{color:var(--warn)}
+.lock{background:var(--soft);border-radius:16px;padding:22px;margin:18px 0}
+.lock h3{font-size:26px}
+.who-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 0;border-top:1.5px solid var(--line)}
+.who-row .bar{grid-column:1/-1}
+.warn{background:light-dark(#fde8e6,#3a1714);color:var(--warn);border-radius:12px;padding:12px 16px;margin:12px 0;font-weight:600}
+.grid2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+form.intake{display:grid;gap:18px}
+label{display:block;font-weight:600;margin-bottom:6px}
+label small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+input.f,select.f,textarea.f{width:100%;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:12px 14px;font-size:16px}
+textarea.f{min-height:88px;resize:vertical}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr)}}
+.btn{background:var(--acc);color:var(--accInk);border:0;border-radius:10px;padding:12px 22px;font-weight:600;min-height:44px}
+.btn.ghost{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}
+.btn.danger{background:transparent;color:var(--warn);border:1.5px solid var(--warn)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg)}
+.card h3{font-size:22px}
+.meta{font-size:14px;color:var(--mute);margin-top:4px}
+.list{display:grid;gap:12px}
+.dl{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 12px;margin:12px 0 0;font-size:15px}
+.dl dt{color:var(--mute)}
+.dl dd{margin:0}
+@media(max-width:600px){.dl{grid-template-columns:minmax(0,1fr)}.dl dd{margin-bottom:6px}}
+.side h2{font-size:28px;margin-bottom:12px}
+.tip{background:var(--soft);border-radius:14px;padding:16px 18px;margin-bottom:18px;font-size:15px}
+.tip b{color:var(--acc)}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.empty{padding:28px;border:1.5px dashed var(--line);border-radius:14px;text-align:center;color:var(--mute)}
+</style>
+<style>
+.av.mentor{border-style:dashed}
+#pinbox{position:fixed;inset:0;z-index:60;background:rgba(10,12,30,.55);display:grid;place-items:center;padding:16px}
+#pinbox[hidden]{display:none}
+#pinpad{background:var(--bg);border-radius:24px;padding:22px 20px;width:min(340px,100%);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+#pinpad h2{font-family:Fredoka,Inter,sans-serif;font-weight:600;font-size:26px;margin:0}
+#pinpad p{margin:4px 0 0;color:var(--mute);font-size:15px}
+#pindots{display:flex;justify-content:center;gap:14px;margin:18px 0 8px}
+#pindots i{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--acc)}
+#pindots i.on{background:var(--acc)}
+#pinmsg{min-height:22px;font-size:14px;font-weight:600;color:var(--warn)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+.keys button{height:60px;border-radius:16px;border:2px solid var(--line);background:var(--soft);font-family:Fredoka,Inter,sans-serif;font-size:26px;font-weight:600}
+.keys button:active{transform:scale(.96)}
+.keys .sm{font-family:Inter,sans-serif;font-size:15px;font-weight:600;color:var(--mute);background:transparent}
+</style>
+<div id="pinbox" hidden role="dialog" aria-modal="true" aria-labelledby="pinname">
+  <div id="pinpad">
+    <h2>Hi, <span id="pinname"></span>!</h2>
+    <p>Enter your 4-digit PIN</p>
+    <div id="pindots"></div>
+    <div id="pinmsg" role="status"></div>
+    <div class="keys">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" class="sm" data-k="x">Cancel</button><button type="button" data-k="0">0</button><button type="button" class="sm" data-k="del" aria-label="Delete">⌫</button>
+    </div>
+  </div>
+</div>
+<main class="wrap">
+
+<style>
+.wiz{max-width:640px;margin:0 auto;position:relative}
+.wiz h2.q{font-family:Fredoka,Inter,sans-serif;font-weight:600;font-size:clamp(28px,6vw,40px);line-height:1.08;margin:6px 0 8px}
+.wiz .hint{color:var(--mute);margin:0 0 18px;font-size:16px}
+.stage{border-radius:24px;background:var(--soft);padding:22px 20px 20px;min-height:420px;display:flex;flex-direction:column;touch-action:pan-y}
+.stage.in-r{animation:inR .32s ease-out}.stage.in-l{animation:inL .32s ease-out}
+@keyframes inR{from{transform:translateX(48px);opacity:0}}@keyframes inL{from{transform:translateX(-48px);opacity:0}}
+.shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.top{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;color:var(--mute)}
+.dotsbar{display:flex;gap:5px;flex:1}
+.dotsbar i{flex:1;height:8px;border-radius:999px;background:var(--line)}
+.dotsbar i.on{background:var(--acc)}.dotsbar i.now{background:var(--pop)}
+.big-in{width:100%;border:2.5px solid var(--line);background:var(--bg);border-radius:16px;padding:16px 18px;font-size:20px;font-family:inherit;line-height:1.4}
+.big-in:focus{border-color:var(--acc);outline:none}
+textarea.big-in{min-height:120px;resize:vertical}
+.fieldrow{display:flex;gap:8px;align-items:flex-start}
+.mic{display:none;flex:none;width:56px;height:56px;border-radius:16px;border:2.5px solid var(--line);background:var(--bg);font-size:24px;align-items:center;justify-content:center}
+body.has-dict .mic{display:inline-flex}
+.mic[aria-pressed=true]{background:var(--pop);border-color:var(--pop);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.06)}}
+.partial{min-height:20px;font-size:14px;color:var(--mute);font-style:italic;margin-top:6px}
+.count{font-size:13px;color:var(--mute);text-align:right;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chips button{border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:44px;font-size:15px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:300px){.opts{grid-template-columns:minmax(0,1fr)}}
+.opt{border:2.5px solid var(--line);background:var(--bg);border-radius:18px;padding:16px;text-align:left;min-height:96px;display:flex;flex-direction:column;gap:6px;font-size:17px;font-weight:600;transition:transform .12s}
+.opt span{font-size:32px;line-height:1}
+.opt:active{transform:scale(.97)}
+.opt[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#fff}
+.more{margin-top:14px}
+.nav{display:flex;gap:10px;align-items:center;margin-top:auto;padding-top:22px}
+.nav .grow{flex:1}
+.pill{border-radius:999px;padding:14px 22px;min-height:52px;font-weight:700;font-size:17px;border:0}
+.pill.go{background:var(--acc);color:#fff}
+.pill.pop{background:var(--pop);color:#fff}
+.pill.back{background:transparent;border:2px solid var(--line);color:var(--ink)}
+.linkbtn{background:none;border:0;color:var(--mute);text-decoration:underline;font-size:15px;min-height:44px;padding:0 6px}
+.need{color:var(--warn);font-weight:600;font-size:15px;min-height:22px;margin-top:8px}
+.spark{font-size:14px;background:var(--bg);border-radius:12px;padding:8px 12px;margin-bottom:12px;color:var(--mute)}
+.spark b{color:var(--ink)}
+.pill,.linkbtn{white-space:nowrap}
+@media(max-width:600px){.stage{padding:18px 14px;border-radius:20px;min-height:0}.pill{padding:12px 16px;font-size:16px}.wiz h2.q{font-size:26px}.big-in{font-size:18px}.opt{min-height:84px;padding:12px;font-size:15px}.opt span{font-size:28px}main{padding-top:12px}}
+.req{display:inline-block;font-size:12px;font-weight:700;background:var(--pop);color:#fff;border-radius:999px;padding:2px 9px;vertical-align:middle;margin-left:6px}
+</style>
+<style>
+.ins-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.car{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 14px;scrollbar-width:none}
+.car::-webkit-scrollbar{display:none}
+.icard{flex:0 0 86%;scroll-snap-align:center;border-radius:22px;padding:24px 22px;min-height:250px;display:flex;flex-direction:column;gap:12px;color:#14110f}
+.icard .em{font-size:56px;line-height:1}
+.icard .cat{align-self:flex-start;font-size:13px;font-weight:700;background:rgba(255,255,255,.7);border-radius:999px;padding:4px 12px}
+.icard p{font-family:Fredoka,Inter,sans-serif;font-size:clamp(22px,4.6vw,28px);line-height:1.15;font-weight:500;margin:0}
+.cdots{display:flex;justify-content:center;gap:6px;margin-bottom:6px}
+.cdots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.cdots i.on{background:var(--acc);width:18px;border-radius:999px}
+.ins-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px}
+.ins-actions .pop{grid-column:1/-1}
+.draftbox{background:var(--bg);border:2px dashed var(--acc);border-radius:16px;padding:14px 16px;margin-bottom:16px}
+.draftbox b{display:block;margin-bottom:8px}
+</style>
+<style>
+.sum{background:var(--bg);border-radius:20px;overflow:hidden;border:2.5px solid var(--acc)}
+.sum .hd{background:var(--acc);color:#fff;padding:20px}
+.sum .hd small{opacity:.85;font-weight:600}
+.sum .hd h3{font-family:Fredoka,Inter,sans-serif;font-size:30px;font-weight:600;margin:4px 0 8px}
+.sum .hd p{margin:0;font-size:16px;opacity:.95}
+.srow{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:12px 16px;border-top:1.5px solid var(--line)}
+.srow .ic{font-size:22px}
+.srow .lb{font-size:13px;color:var(--mute);font-weight:600}
+.srow .vl{font-size:16px}
+.srow .vl.none{color:var(--mute);font-style:italic}
+.edit{background:none;border:2px solid var(--line);border-radius:999px;padding:4px 12px;min-height:36px;font-size:14px;font-weight:600;color:var(--acc)}
+.asme{margin:16px 0 0;font-weight:600}
+.asme .chips button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.done{text-align:center;padding:30px 10px}
+.done .boom{font-size:84px;line-height:1;animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.2) rotate(-20deg);opacity:0}}
+.done h2{font-family:Fredoka,Inter,sans-serif;font-size:38px;font-weight:600;margin:14px 0 6px}
+.done .nav{flex-direction:column;align-items:stretch;max-width:340px;margin:20px auto 0}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.confetti i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.2}}
+.side h2{font-family:Fredoka,Inter,sans-serif;font-weight:600}
+</style>
+<section class="view" id="v-add">
+  <div class="wiz" id="wiz"></div>
+</section>
+
+
+<style>
+.crit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;margin-top:14px}
+.crit .nm{font-weight:600;font-size:15px}
+.crit .nm small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.dots{display:flex;gap:6px}
+.dots button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:600}
+.dots button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+@media(max-width:600px){.crit{grid-template-columns:minmax(0,1fr)}.dots button{width:auto;flex:1}}
+.sc.done{border-color:var(--acc)}
+.badge{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--soft);color:var(--acc);margin-left:8px;vertical-align:middle}
+.prog{height:10px;background:var(--soft);border-radius:999px;overflow:hidden;margin:10px 0 22px}
+.prog i{display:block;height:100%;background:var(--acc)}
+</style>
+<style>
+.pcard{background:var(--acc);color:#fff;border-radius:20px;padding:18px 18px 16px;margin:14px 0}
+.pcard small{font-weight:600;opacity:.85}
+.pcard h3{font-family:Fredoka,Inter,sans-serif;font-size:clamp(24px,5vw,30px);font-weight:600;margin:4px 0 6px}
+.pcard p{margin:0;font-size:16px;opacity:.95}
+.pcard .who{font-size:14px;opacity:.85;margin-top:6px}
+.pcard .team{font-size:13px;font-weight:600;margin-top:10px;background:rgba(255,255,255,.16);border-radius:999px;padding:4px 12px;display:inline-block}
+.ccard{background:var(--bg);border-radius:20px;padding:18px;border:2.5px solid var(--line)}
+.ccard .cdots2{display:flex;gap:6px;margin-bottom:10px}
+.ccard .cdots2 i{flex:1;height:6px;border-radius:999px;background:var(--line)}
+.ccard .cdots2 i.on{background:var(--acc)}.ccard .cdots2 i.now{background:var(--pop)}
+.ccard h3{font-family:Fredoka,Inter,sans-serif;font-size:clamp(24px,5vw,30px);font-weight:600;margin:0 0 4px}
+.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:16px 0 12px}
+.num{aspect-ratio:1;border-radius:16px;border:2.5px solid var(--line);background:var(--soft);font-family:Fredoka,Inter,sans-serif;font-size:clamp(26px,7vw,34px);font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .12s}
+.num small{font-size:18px;line-height:1}
+.num:active{transform:scale(.94)}
+.num[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;transform:scale(1.04)}
+.anch{display:grid;gap:6px;font-size:14px}
+.anch div{display:grid;grid-template-columns:2em minmax(0,1fr);gap:6px;align-items:start;padding:6px 8px;border-radius:10px}
+.anch div.hit{background:var(--soft);font-weight:600}
+.anch b{font-family:Fredoka,Inter,sans-serif;font-size:18px;color:var(--acc)}
+.stms{display:grid;gap:10px;margin-top:14px}
+.stm{text-align:left;border:2.5px solid var(--line);background:var(--soft);border-radius:16px;padding:14px 16px;font-size:16px;line-height:1.35;min-height:56px;transition:transform .12s}
+.stm:active{transform:scale(.98)}
+.stm[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.jump{margin-top:18px}
+.jump summary{font-weight:600;color:var(--acc)}
+.jump .chips button{font-size:14px}
+.jump .chips button.ok{border-color:var(--acc);color:var(--acc);font-weight:600}
+.jump .chips button[aria-current=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.saved{display:inline-block;margin-left:8px;font-size:13px;font-weight:700;color:var(--acc);background:var(--soft);border-radius:999px;padding:2px 10px;vertical-align:middle}
+</style>
+<style>
+.lhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.lhead h2{font-family:Fredoka,Inter,sans-serif;font-weight:600;font-size:clamp(28px,5vw,36px);margin:0}
+.seg{display:flex;gap:6px;background:var(--soft);border-radius:999px;padding:5px;overflow-x:auto;margin-bottom:12px}
+.seg button{flex:1;border:0;background:transparent;border-radius:999px;padding:10px 14px;min-height:44px;font-weight:700;font-size:15px;white-space:nowrap;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg b{display:inline-block;min-width:22px;margin-left:6px;border-radius:999px;background:var(--line);font-size:13px;padding:0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14px;color:var(--mute);margin:0 0 14px}
+.legend span,.by{display:inline-flex;align-items:center;gap:6px}
+.legend i,.by i{width:12px;height:12px;border-radius:50%;background:var(--ac);flex:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.tile{border-left:8px solid var(--ac);display:flex;flex-direction:column;gap:6px}
+.tile .tl{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}
+.tile .by{color:var(--ac)}
+.tile .st{border-radius:999px;padding:2px 10px;background:var(--soft);color:var(--mute)}
+.tile .st.todo{background:var(--pop);color:#fff}.tile .st.ok{background:var(--acc);color:#fff}
+.tile h3{font-family:Fredoka,Inter,sans-serif;font-weight:600;font-size:22px}
+.tile p{margin:0;font-size:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tile .actions{margin-top:auto;padding-top:8px}
+.tile .btn{padding:10px 16px}
+</style>
+<section class="view" id="v-score" hidden>
+  <div id="slistv">
+    <div class="lhead"><h2>The team’s ideas</h2><button class="pill pop" type="button" id="startScore">Start scoring →</button></div>
+    <div class="seg" id="seg"></div>
+    <div class="legend" id="legend"></div>
+    <div class="tiles" id="plist"></div>
+  </div>
+  <div class="wiz" id="sco" hidden></div>
+</section>
+
+
+<style>
+.top3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0 28px}
+@media(max-width:860px){.top3{grid-template-columns:minmax(0,1fr)}}
+.podium{background:var(--acc);color:var(--accInk);border-radius:16px;padding:20px}
+.podium .rk{font-family:Spectral,serif;font-size:44px;line-height:1}
+.podium h3{font-size:24px;margin-top:8px}
+.podium p{margin:8px 0 0;opacity:.9;font-size:15px}
+.podium .big{font-size:28px;font-weight:700;margin-top:12px}
+.rrow{display:grid;grid-template-columns:3em minmax(0,1fr) 9em;gap:14px;align-items:start;padding:16px 0;border-top:1.5px solid var(--line)}
+.rrow .n{font-family:Spectral,serif;font-size:28px;color:var(--acc);line-height:1}
+.rrow h3{font-size:21px}
+.tot{text-align:right}
+.tot b{font-size:26px}
+.bar{height:8px;background:var(--soft);border-radius:999px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.cbars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px;font-size:13px;color:var(--mute)}
+@media(max-width:700px){.cbars{grid-template-columns:repeat(2,minmax(0,1fr))}.rrow{grid-template-columns:2.2em minmax(0,1fr)}.tot{grid-column:2;text-align:left}}
+.flag{display:inline-block;margin-top:10px;font-size:14px;font-weight:600;color:var(--warn)}
+details{margin-top:10px;font-size:15px}
+summary{cursor:pointer;color:var(--acc);font-weight:600;min-height:32px}
+.weights{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.weights span{background:var(--soft);border-radius:999px;padding:4px 12px;font-size:14px}
+table{border-collapse:collapse;width:100%;margin-top:8px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:14px}
+.scroll{overflow-x:auto}
+</style>
+<section class="view" id="v-ranking" hidden>
+  <h2 style="font-size:32px" id="rankhead">Ranking</h2>
+  <p class="muted" style="margin:6px 0 0" id="ranksub"></p>
+  <div id="rankwarn"></div>
+  <div class="weights" id="weights"></div>
+  <div id="lockbox"></div>
+  <div class="top3" id="top3"></div>
+  <div id="rlist"></div>
+</section>
+</main>
+
+<script>
+{
+const SB_URL='https://kpmfxffzktoolvzmoxee.supabase.co';
+const SB_KEY='sb_publishable_GMGqbQqc6bAEw0Wuzx4oRw_-6uvTd2H';
+const CRIT=[
+ {k:'severity',n:'How bad is it?',d:'How much does it hurt the people who have it?',w:.25,a1:'A small annoyance. People shrug it off.',a3:'A real hassle that costs time, money or stress now and then.',a5:'A serious problem that costs a lot of money, time, health or safety.',s:'1 small annoyance · 5 serious harm'},
+ {k:'interest',n:'How excited am I?',d:'Would I happily work on this for months?',w:.25,a1:'I’d be bored with it within a week.',a3:'It’s interesting and I’d work on it.',a5:'I’d want to work on this even without a competition.',s:'1 bored in a week · 5 I’d do it anyway'},
+ {k:'reach',n:'How many people?',d:'How many people have this problem?',w:.20,a1:'A handful of people we know.',a3:'Lots of people at our school or in our neighborhood.',a5:'Millions of people.',s:'1 a handful · 5 millions'},
+ {k:'solvable',n:'Can we solve it?',d:'Could a team like us build or test something?',w:.15,a1:'It needs huge money, experts or years of work.',a3:'We could build a simple version with some help.',a5:'We could test a real solution in a few weeks.',s:'1 needs experts and years · 5 testable in weeks'},
+ {k:'business',n:'Would someone pay?',d:'Is there a business here?',w:.15,a1:'Nobody would pay anything to fix it.',a3:'Some people might pay a little.',a5:'People already spend money on this and would pay for something better.',s:'1 nobody would pay · 5 people already pay'}];
+const STM={"severity": ["It’s a tiny annoyance. People shrug it off.", "It’s annoying, but people get over it quickly.", "It’s a real hassle that costs time, money or stress now and then.", "It causes big headaches, like lost money, missed things or real stress.", "It’s serious. It costs a lot, or affects people’s health or safety."], "interest": ["Honestly, I’d be bored with this in a week.", "It’s OK, but it’s not really my thing.", "It’s interesting. I’d work on it.", "I’d really enjoy working on this.", "I’d want to work on this even without a competition!"], "reach": ["Just a handful of people we know.", "A small group, like one class or one team.", "Lots of people at our school or in our neighborhood.", "Lots of people across our city or state.", "Millions of people."], "solvable": ["It needs huge money, experts or years of work.", "It’s really hard. We’d need lots of outside help.", "We could build a simple version with some help.", "We could build and test something ourselves.", "We could test a real solution in just a few weeks."], "business": ["Nobody would pay anything to fix it.", "Maybe a few people would pay a tiny bit.", "Some people might pay a little.", "Plenty of people would pay for a good fix.", "People already spend money on this and would pay for something better."]};
+CRIT.forEach(c=>c.stm=STM[c.k]);
+const DEFW=CRIT.map(c=>c.w);
+const F=['title','what','who','size','often','big','today','why'];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
+const txt=v=>v===''||v==null?'':"'"+String(v);
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const valid=n=>Number.isInteger(n)&&n>=1&&n<=5;
+const complete=r=>!!r&&CRIT.every(c=>valid(r[c.k]));
+
+let api=true,me=ls.get('pf-me')||'',pin=ls.get('pf-pin')||'',role='',loaded=false,lastSync=0,busy=0;
+let team=[],everyone=[],problems=new Map(),scores=new Map(),ranking=null,revealed=false;
+const drafts=new Map(),pending=new Map(),timers=new Map();
+let confirmDel=null,confirmReveal=false,dict=null;
+
+/* ---------- routing ---------- */
+function route(){
+  const v=['add','score','ranking'].includes(location.hash.slice(1))?location.hash.slice(1):'add';
+  for(const s of ['add','score','ranking'])$('v-'+s).hidden=s!==v;
+  document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+}
+addEventListener('hashchange',route);route();
+
+/* ---------- team ---------- */
+function renderNames(){
+  const signed=me&&pin&&everyone.some(t=>t.name===me);
+  $('melbl').textContent=signed?'I’m':'Tap your name';
+  $('names').innerHTML=everyone.length?everyone.map(({name:n,role:r})=>`<button class="av${r==='mentor'?' mentor':''}" type="button" data-name="${esc(n)}" aria-pressed="${signed&&n===me}" aria-label="${esc(n)}${r==='mentor'?' (mentor)':''}" title="${esc(n)}${r==='mentor'?' (mentor)':''}" style="--ac:${colorOf(n)}"><i>${esc(n.slice(0,1).toUpperCase())}</i>${signed&&n===me?`<span class="nm">${esc(n)}</span>`:''}</button>`).join(''):`<span class="lbl">Loading…</span>`;
+}
+$('names').addEventListener('click',e=>{const b=e.target.closest('[data-name]');if(!b)return;const n=b.dataset.name;if(n===me&&pin)return;openPin(n)});
+/* PIN pad */
+let pinFor='',pinVal='',pinBusy=false;
+function openPin(n){pinFor=n;pinVal='';$('pinname').textContent=n;$('pinmsg').textContent='';drawPin();$('pinbox').hidden=false;$('pinbox').querySelector('[data-k="1"]').focus()}
+function closePin(){$('pinbox').hidden=true}
+function drawPin(){$('pindots').innerHTML=[0,1,2,3].map(i=>`<i class="${i<pinVal.length?'on':''}"></i>`).join('')}
+async function pinKey(k){
+  if(pinBusy)return;
+  if(k==='x'){closePin();return}
+  if(k==='del'){pinVal=pinVal.slice(0,-1);drawPin();return}
+  if(!/^\d$/.test(k)||pinVal.length>=4)return;
+  pinVal+=k;drawPin();
+  if(pinVal.length<4)return;
+  pinBusy=true;$('pinmsg').textContent='Checking…';
+  try{
+    const r=await rpc('check_pin',{p_name:pinFor,p_pin:pinVal});
+    if(r.ok){me=pinFor;pin=pinVal;role=r.role;ls.set('pf-me',me);ls.set('pf-pin',pin);closePin();scores=new Map();drafts.clear();pending.clear();sc.view='list';scf=null;enqueue(load,'Loading…');renderAll()}
+    else{$('pinmsg').textContent=r.error==='locked'?'Too many wrong tries. Wait 15 minutes, then try again.':'That’s not it. Try again.';pinVal='';drawPin();$('pinpad').classList.remove('shake');void $('pinpad').offsetWidth;$('pinpad').classList.add('shake')}
+  }catch(err){$('pinmsg').textContent='Can’t reach the server. Check the internet and try again.';pinVal='';drawPin()}
+  pinBusy=false;
+}
+$('pinbox').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)pinKey(b.dataset.k);else if(e.target.id==='pinbox')closePin()});
+addEventListener('keydown',e=>{if($('pinbox').hidden)return;if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==='Backspace')pinKey('del');else if(e.key==='Escape')closePin()});
+/* ---------- maths ---------- */
+const sorted=()=>[...problems.values()].sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
+const keyFor=(name,pid)=>slug(name)+'__'+pid;
+const savedOf=k=>pending.get(k)||scores.get(k);
+const myView=k=>drafts.get(k)||savedOf(k);
+function doneBy(pid){const p=problems.get(pid)||{},srv=p.doneBy||[];const done=team.filter(n=>n===me?(complete(savedOf(keyFor(me,pid)))||srv.includes(n)):srv.includes(n));return {done,waiting:team.filter(n=>!done.includes(n))}}
+const allDone=()=>team.length>0&&problems.size>0&&sorted().every(p=>doneBy(p.id).waiting.length===0);
+function stats(p){
+  const r=(ranking||[]).find(x=>x.id===p.id);if(!r||!r.voters)return null;
+  const avg={};for(const c of CRIT)avg[c.k]=Number(r[c.k]);
+  const per=(r.per||[]).map(q=>({who:q.who,t:CRIT.reduce((s,c)=>s+q[c.k]*c.w,0),r:q}));
+  const ts=per.map(x=>x.t);
+  return {avg,total:Number(r.total),per,spread:ts.length?Math.max(...ts)-Math.min(...ts):0,n:r.voters};
+}
+/* ---------- add view ---------- */
+const PAL=['#1d2bd8','#ff5a36','#00a05a','#b14cff','#e09a00','#0094b3'];
+const colorOf=n=>{const i=team.findIndex(t=>slug(t)===slug(n||''));return i<0?'#8a8794':PAL[i%PAL.length]};
+let scf=null;
+function renderList(){
+  const ps=sorted(),inTeam=team.includes(me);
+  $('c-add').textContent=ps.length;
+  const todo=inTeam?ps.filter(p=>!myDone(p.id)):[],doneL=inTeam?ps.filter(p=>myDone(p.id)):[];
+  let f=scf||(inTeam&&todo.length?'todo':'all');
+  if(!inTeam)f='all';
+  const segs=[['todo','To score',todo.length],['all','All ideas',ps.length],['done','Scored by me',doneL.length]];
+  $('seg').innerHTML=segs.filter(([ff])=>inTeam||ff==='all').map(([ff,l,n])=>`<button type="button" data-f="${ff}" aria-pressed="${f===ff}">${l}<b>${n}</b></button>`).join('');
+  const authors=[...new Set([...team,...ps.map(p=>p.author).filter(Boolean)])];
+  $('legend').innerHTML=authors.length?'Added by: '+authors.map(n=>`<span style="--ac:${colorOf(n)}"><i></i>${esc(n)}</span>`).join(''):'';
+  $('startScore').hidden=!inTeam||!ps.length;
+  $('startScore').textContent=todo.length?`Start scoring (${todo.length} to go) →`:'Look over my scores →';
+  const list=f==='todo'?todo:f==='done'?doneL:ps.slice().reverse();
+  if(!list.length){$('plist').innerHTML=`<div class="empty">${!pin?'Tap your name at the top and enter your PIN to see the team’s ideas.':!loaded?'Loading…':!ps.length?'No ideas yet. Add one on the Add a problem tab.':f==='todo'?'You’ve scored everything. Nice work!':'Nothing here yet.'}</div>`;return}
+  $('plist').innerHTML=list.map(p=>{const d=doneBy(p.id),mine=inTeam&&myDone(p.id);
+    return `<article class="card tile" style="--ac:${colorOf(p.author)}">
+    <div class="tl"><span class="by"><i></i>${esc(p.author||'someone')}</span>${inTeam?`<span class="st ${mine?'ok':'todo'}">${mine?'Scored ✓':'To score'}</span>`:''}</div>
+    <h3>${esc(p.title)}</h3>
+    <p>${esc(p.what)}</p>
+    <div class="meta">${d.done.length} of ${team.length} team members scored${p.editedBy&&p.editedBy!==p.author?` · edited by ${esc(p.editedBy)}`:''}</div>
+    <details><summary>Details</summary><dl class="dl">
+      <dt>Who has it</dt><dd>${esc(p.who)||'—'}</dd>
+      <dt>How many</dt><dd>${esc(p.size)||'—'}</dd>
+      <dt>How often</dt><dd>${esc(p.often)||'—'}</dd>
+      <dt>How big</dt><dd>${esc(p.big)||'—'}</dd>
+      <dt>Today</dt><dd>${esc(p.today)||'—'}</dd>
+      <dt>Why we care</dt><dd>${esc(p.why)||'—'}</dd>
+    </dl></details>
+    <div class="actions">
+      ${confirmDel===p.id?`<div class="confirm">Remove this idea? <button class="btn danger" data-del2="${esc(p.id)}">Remove</button><button class="btn ghost" data-nodel="1">Keep</button></div>`
+      :`${inTeam?`<button class="btn" data-open="${esc(p.id)}">${mine?'Rescore':'Score it'}</button>`:''}<button class="btn ghost" data-edit="${esc(p.id)}">Edit</button><button class="btn danger" data-del="${esc(p.id)}">Remove</button>`}
+    </div></article>`}).join('');
+}
+/* ---------- team list actions ---------- */
+document.querySelector('#tabs a[data-v="score"]').addEventListener('click',()=>{clearTimeout(scTimer);sc.view='list';scf=null;setTimeout(renderScore,0)});
+$('seg').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;scf=b.dataset.f;renderList()});
+$('startScore').addEventListener('click',()=>{const ps=sorted(),n=ps.find(p=>!myDone(p.id))||ps[0];if(n){openProblem(n.id,'r');scrollTo({top:0})}});
+$('plist').addEventListener('click',e=>{
+  const t=e.target;
+  if(t.dataset.open){openProblem(t.dataset.open,'r');scrollTo({top:0});return}
+  if(t.dataset.edit){const p=problems.get(t.dataset.edit);if(!p)return;startEdit(p)}
+  if(t.dataset.del){confirmDel=t.dataset.del;renderList()}
+  if(t.dataset.nodel){confirmDel=null;renderList()}
+  if(t.dataset.del2){const id=t.dataset.del2;confirmDel=null;
+    enqueue(async()=>{const r=await rpc('remove_problem',{p_name:me,p_pin:pin,p_id:id});if(!r.ok)throw {message:r.error==='not_allowed'?'Only the person who added an idea, or the mentor, can remove it.':errText(r.error)};await load()},'Removing…')}
+});
+
+/* ---------- guided entry ---------- */
+const SPARKS=[
+ ['😤','Everyday life','What annoys you almost every single day?','#ffd9cc'],
+ ['🙄','Everyday life','What makes you go “not again!” every week?','#ffd9cc'],
+ ['🎒','School','What part of the school day makes you groan?','#cfe0ff'],
+ ['📚','School','What makes homework way more annoying than it should be?','#cfe0ff'],
+ ['⚽','Sports','What drives you crazy before or after practice?','#c9f0d8'],
+ ['🏆','Sports','What do your teammates always complain about?','#c9f0d8'],
+ ['🎨','Hobbies','What ruins the fun when you’re doing something you love?','#f3d4ff'],
+ ['🎮','Hobbies','What makes you want to give up on a new hobby?','#f3d4ff'],
+ ['🏠','Family','What do your parents grumble about every week?','#ffeaa8'],
+ ['👵','Family','What’s a hassle for your grandparents that nobody has fixed?','#ffeaa8'],
+ ['🐶','Pets','What’s the most annoying part of looking after a pet?','#ffe0ec'],
+ ['🐱','Pets','What do pet owners stress about when they’re away?','#ffe0ec'],
+ ['📱','Technology','Which app or gadget makes you go “ugh, why?”','#d6f3f7'],
+ ['🔋','Technology','What tech problem makes everyone around you sigh?','#d6f3f7'],
+ ['🌍','The world','What makes you think “someone should really fix that”?','#dfe7c4'],
+ ['♻️','The world','What gets thrown away that makes you go “what a waste”?','#dfe7c4']];
+const QS=[
+ {k:'what',type:'long',req:true,ic:'💡',lb:'The problem',q:'What’s the problem?',hint:'What goes wrong, and when? No solutions yet. Just the problem.',ph:'My water bottle goes missing at practice almost every week',max:600},
+ {k:'title',type:'short',req:true,ic:'🏷️',lb:'Name',q:'Give your problem a name',hint:'Short and catchy, so the team remembers it.',ph:'The Great Bottle Mystery',max:80},
+ {k:'who',type:'short',ic:'🧑‍🤝‍🧑',lb:'Who has it',q:'Who has this problem?',hint:'Be specific. “Kids on sports teams” beats “everyone”.',ph:'Kids who play team sports',max:200,chips:['Kids my age','Parents','Teachers','Athletes','Pet owners','Older people','Small businesses']},
+ {k:'size',type:'pick',ic:'📏',lb:'How many people',q:'How many people might have this problem?',opts:[['👥','A handful of people we know'],['🏫','Most of our school'],['🏙️','Lots of people in our city'],['🌍','Millions of people']]},
+ {k:'often',type:'pick',ic:'🔁',lb:'How often',q:'How often does it happen?',opts:[['☀️','Every day'],['📅','Every week'],['🗓️','Every month'],['⏳','A few times a year']]},
+ {k:'big',type:'pick',more:true,ic:'🌡️',lb:'How big',q:'How big of a problem is it?',opts:[['😒','A small annoyance'],['⏰','It wastes time or money'],['😟','It causes stress or worry'],['🚑','It affects health or safety']]},
+ {k:'today',type:'long',ic:'🛠️',lb:'What people do today',q:'What do people do about it today?',hint:'Workarounds, apps, products, or nothing at all.',ph:'Write their name on it with a marker',max:500},
+ {k:'why',type:'long',ic:'❤️',lb:'Why I care',q:'Why do you care about solving it?',hint:'What makes this one matter to you?',ph:'I lost three bottles this season',max:400}];
+const blank=()=>({what:'',title:'',who:'',size:'',often:'',big:'',bigMore:'',today:'',why:''});
+let wz={screen:'inspire',i:0,a:blank(),editId:null,fromReview:false,spark:null},order=[],sparkIdx=0,saving=false,needMsg='';
+const draftKey=()=>'pf-draft-'+slug(me||'anyone');
+function saveDraft(){if(wz.screen==='q'||wz.screen==='review')ls.set(draftKey(),JSON.stringify(wz));}
+function readDraft(){try{const d=JSON.parse(ls.get(draftKey())||'null');return d&&d.a&&(d.a.what||d.a.title)?d:null}catch(e){return null}}
+function clearDraft(){ls.set(draftKey(),'')}
+function shuffle(){order=SPARKS.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}sparkIdx=0}
+shuffle();
+const bigText=a=>[a.big,a.bigMore].filter(Boolean).join(' — ');
+function splitBig(v){v=v||'';const o=QS[5].opts.find(([,t])=>v===t||v.startsWith(t+' — '));return o?{big:o[1],bigMore:v.slice(o[1].length).replace(/^ — /,'')}:{big:'',bigMore:v}}
+function go(screen,i,dir){wz.screen=screen;if(i!=null)wz.i=i;needMsg='';saveDraft();renderWiz(dir||'r')}
+
+function renderWiz(dir){
+  const el=$('wiz');let h='';
+  if(wz.screen==='inspire')h=inspireHTML();
+  else if(wz.screen==='q')h=qHTML();
+  else if(wz.screen==='review')h=reviewHTML();
+  else h=doneHTML();
+  el.innerHTML=h;
+  const st=el.querySelector('.stage');if(st&&dir){st.classList.add(dir==='l'?'in-l':'in-r')}
+  if(wz.screen==='inspire')bindCarousel();
+  if(wz.screen==='q'){const f=$('wf');if(f&&matchMedia('(min-width:700px)').matches)f.focus({preventScroll:true})}
+}
+function inspireHTML(){
+  const d=readDraft();
+  return `<div class="stage">
+   ${d?`<div class="draftbox"><b>You have an unfinished problem: “${esc(d.a.title||d.a.what.slice(0,60))}”</b><div class="actions"><button class="pill go" data-w="resume">Keep going</button><button class="linkbtn" data-w="discard">Start over</button></div></div>`:''}
+   <div class="ins-head"><h2 class="q" style="font-size:clamp(26px,5vw,34px)">Get inspired</h2><span class="muted" style="font-size:14px">Swipe for more</span></div>
+   <p class="hint">These are just sparks to get you thinking. Your problem can be about anything.</p>
+   <div class="car" id="car">${order.map(i=>{const [em,cat,q,bg]=SPARKS[i];return `<div class="icard" style="background:${bg}"><div class="em">${em}</div><div class="cat">${cat}</div><p>${q}</p></div>`}).join('')}</div>
+   <div class="cdots" id="cdots">${order.map((_,j)=>`<i class="${j===sparkIdx?'on':''}"></i>`).join('')}</div>
+   <div class="ins-actions">
+     <button class="pill pop" data-w="idea">I’ve got an idea!</button>
+     <button class="pill back" data-w="next">Next inspiration</button>
+     <button class="pill back" data-w="skip">Skip inspiration</button>
+   </div></div>`;
+}
+function bindCarousel(){
+  const car=$('car');if(!car)return;
+  const cards=[...car.children];
+  if(sparkIdx)cards[sparkIdx]?.scrollIntoView({block:'nearest',inline:'center'});
+  let t;car.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>{const mid=car.scrollLeft+car.clientWidth/2;let best=0,bd=1e9;cards.forEach((c,j)=>{const dd=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);if(dd<bd){bd=dd;best=j}});sparkIdx=best;[...$('cdots').children].forEach((x,j)=>x.className=j===best?'on':'')},80)});
+  car.addEventListener('keydown',e=>{if(e.key==='ArrowRight')nextSpark(1);if(e.key==='ArrowLeft')nextSpark(-1)});
+  car.tabIndex=0;
+}
+function nextSpark(step){const car=$('car');if(!car)return;sparkIdx=(sparkIdx+step+order.length)%order.length;car.children[sparkIdx].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest',inline:'center'});[...$('cdots').children].forEach((x,j)=>x.className=j===sparkIdx?'on':'')}
+function qHTML(){
+  const q=QS[wz.i],a=wz.a,n=QS.length;
+  let body='';
+  if(q.type==='pick'){
+    body=`<div class="opts" role="group" aria-label="${esc(q.q)}">${q.opts.map(([em,t])=>`<button type="button" class="opt" data-pick="${esc(t)}" aria-pressed="${a[q.k]===t}"><span>${em}</span>${esc(t)}</button>`).join('')}</div>`
+      +(q.more?`<div class="more"><div class="fieldrow"><input class="big-in" id="wf" data-k="bigMore" maxlength="300" placeholder="Tell us more (optional)" value="${esc(a.bigMore)}" style="font-size:17px"><button type="button" class="mic" data-w="mic" aria-pressed="false" aria-label="Speak your answer">🎤</button></div><div class="partial" id="partial"></div></div>`:'');
+  }else{
+    const tag=q.type==='long'?`<textarea class="big-in" id="wf" data-k="${q.k}" maxlength="${q.max}" placeholder="${esc(q.ph)}">${esc(a[q.k])}</textarea>`:`<input class="big-in" id="wf" data-k="${q.k}" maxlength="${q.max}" placeholder="${esc(q.ph)}" value="${esc(a[q.k])}" autocomplete="off">`;
+    body=`<div class="fieldrow">${tag}<button type="button" class="mic" data-w="mic" aria-pressed="false" aria-label="Speak your answer">🎤</button></div><div class="partial" id="partial"></div>`
+      +(q.chips?`<div class="chips">${q.chips.map(c=>`<button type="button" data-chip="${esc(c)}">${esc(c)}</button>`).join('')}</div>`:'');
+  }
+  const spark=wz.spark!=null&&wz.i<2?`<div class="spark">Your spark: <b>${esc(SPARKS[wz.spark][2])}</b></div>`:'';
+  return `<div class="stage" id="qstage">
+    <div class="top"><span>${wz.i+1} of ${n}</span><div class="dotsbar">${QS.map((qq,j)=>`<i class="${j<wz.i?'on':j===wz.i?'now':''}"></i>`).join('')}</div></div>
+    ${spark}
+    <h2 class="q">${q.ic} ${esc(q.q)}${q.req?'<span class="req">needed</span>':''}</h2>
+    ${q.hint?`<p class="hint">${esc(q.hint)}</p>`:'<p class="hint">Tap one. You can change it later.</p>'}
+    ${body}
+    <div class="need" id="need">${esc(needMsg)}</div>
+    <div class="nav">
+      <button class="pill back" data-w="back" aria-label="Back">← Back</button>
+      <span class="grow"></span>
+      ${q.req?'':`<button class="linkbtn" data-w="skipq">Skip for now</button>`}
+      <button class="pill go" data-w="cont">${wz.fromReview?'Back to review':wz.i===n-1?'Review':'Continue →'}</button>
+    </div></div>`;
+}
+function reviewHTML(){
+  const a=wz.a;
+  const rows=QS.slice(2).map(q=>{const i=QS.indexOf(q),v=q.k==='big'?bigText(a):a[q.k];
+    return `<div class="srow"><div class="ic">${q.ic}</div><div><div class="lb">${esc(q.lb)}</div><div class="vl ${v?'':'none'}">${v?esc(v):'Skipped. You can add it.'}</div></div><button class="edit" data-goto="${i}">${v?'Edit':'Add'}</button></div>`}).join('');
+  const who=team.length?`<div class="asme">Submitting as:<div class="chips">${team.map(n=>`<button type="button" data-as="${esc(n)}" aria-pressed="${n===me}">${esc(n)}</button>`).join('')}</div></div>`:'';
+  return `<div class="stage">
+    <div class="top"><span>Check it over</span><div class="dotsbar">${QS.map(()=>'<i class="on"></i>').join('')}</div></div>
+    <h2 class="q">${wz.editId?'Update your problem':'Looking good!'}</h2>
+    <p class="hint">Tap Edit to change anything before you send it to the team.</p>
+    <div class="sum">
+      <div class="hd"><small>🏷️ Problem name</small><h3>${esc(a.title)}</h3><p>${esc(a.what)}</p>
+        <div class="actions" style="margin-top:12px"><button class="edit" style="background:#fff" data-goto="1">Edit name</button><button class="edit" style="background:#fff" data-goto="0">Edit problem</button></div></div>
+      ${rows}
+    </div>
+    ${who}
+    <div class="need" id="need">${esc(needMsg)}</div>
+    <div class="nav">
+      <button class="pill back" data-w="back">← Back</button><span class="grow"></span>
+      <button class="pill pop" data-w="submit" ${saving?'disabled':''}>${saving?'Sending…':wz.editId?'Save changes':'Send to the team 🚀'}</button>
+    </div></div>`;
+}
+function doneHTML(){
+  return `<div class="stage"><div class="done">
+    <div class="boom">🎉</div>
+    <h2>${wz.editId?'Problem updated!':'Problem saved!'}</h2>
+    <p class="muted">“${esc(wz.a.title)}” is now on the team’s list. That makes ${problems.size} so far.</p>
+    <div class="nav"><button class="pill pop" data-w="again">Discover another problem</button><button class="pill back" data-w="browse">See the team’s problems</button></div>
+  </div></div>`;
+}
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const box=document.createElement('div');box.className='confetti';
+  const cols=['#1d2bd8','#ff5a36','#ffc400','#00a05a','#b14cff'];
+  box.innerHTML=Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;background:${cols[i%5]};animation-delay:${(Math.random()*.4).toFixed(2)}s;animation-duration:${(1.2+Math.random()*.8).toFixed(2)}s"></i>`).join('');
+  document.body.appendChild(box);setTimeout(()=>box.remove(),2600);
+}
+function needCheck(){const q=QS[wz.i];if(q.req&&!String(wz.a[q.k]).trim()){needMsg=q.k==='what'?'Tell us the problem first. Even one sentence is fine.':'Give it a name so the team can find it.';$('need').textContent=needMsg;const st=$('qstage');st.classList.remove('shake','in-r','in-l');void st.offsetWidth;st.classList.add('shake');return false}return true}
+function cont(){if(!needCheck())return;if(wz.fromReview||wz.i===QS.length-1){wz.fromReview=false;go('review',null,'r')}else go('q',wz.i+1,'r')}
+function back(){
+  if(wz.screen==='review'){go('q',QS.length-1,'l');return}
+  if(wz.fromReview){wz.fromReview=false;go('review',null,'l');return}
+  if(wz.i===0){wz.screen='inspire';needMsg='';renderWiz('l');return}
+  go('q',wz.i-1,'l');
+}
+function startEdit(p){
+  const a=blank();for(const k of ['what','title','who','size','often','today','why'])a[k]=p[k]||'';Object.assign(a,splitBig(p.big));
+  wz={screen:'review',i:0,a,editId:p.id,fromReview:false,spark:null};saveDraft();renderWiz('r');
+  location.hash='#add';$('wiz').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function submit(){
+  const a=wz.a;
+  if(!a.what.trim()||!a.title.trim()){needMsg='A problem and a name are needed.';go('q',a.what.trim()?1:0,'l');return}
+  if(!me||!pin){needMsg='Tap your name at the top and enter your PIN first.';$('need').textContent=needMsg;return}
+
+  saving=true;needMsg='';renderWiz();
+  const now=new Date().toISOString(),ed=wz.editId;
+  const v={what:a.what.trim(),title:a.title.trim(),who:a.who.trim(),size:a.size,often:a.often,big:bigText({big:a.big,bigMore:a.bigMore.trim()}),today:a.today.trim(),why:a.why.trim()};
+  enqueue(async()=>{
+    const r=await rpc('save_problem',{p_name:me,p_pin:pin,p_id:ed||null,p_title:v.title,p_what:v.what,p_who:v.who,p_size:v.size,p_often:v.often,p_big:v.big,p_today:v.today,p_why:v.why});
+    if(!r.ok)throw {message:r.error==='not_found'?'That idea was removed by someone else.':errText(r.error)};
+    await load();
+  }).then(ok=>{
+    saving=false;
+    if(ok){clearDraft();wz.screen='done';renderWiz('r');confetti()}
+    else{needMsg='That didn’t send. Your answers are saved here, so try again.';renderWiz()}
+  });
+}
+$('wiz').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const w=b.dataset.w;
+  if(w==='idea'){wz={screen:'q',i:0,a:blank(),editId:null,fromReview:false,spark:order[sparkIdx]};go('q',0,'r')}
+  else if(w==='skip'){wz={screen:'q',i:0,a:blank(),editId:null,fromReview:false,spark:null};go('q',0,'r')}
+  else if(w==='next')nextSpark(1);
+  else if(w==='resume'){const d=readDraft();if(d){wz=d;renderWiz('r')}}
+  else if(w==='discard'){clearDraft();renderWiz()}
+  else if(w==='cont')cont();
+  else if(w==='back')back();
+  else if(w==='skipq'){const q=QS[wz.i];if(q.type==='pick'){wz.a[q.k]=wz.a[q.k]||''}if(wz.fromReview||wz.i===QS.length-1){wz.fromReview=false;go('review',null,'r')}else go('q',wz.i+1,'r')}
+  else if(w==='submit')submit();
+  else if(w==='again'){shuffle();wz={screen:'inspire',i:0,a:blank(),editId:null,fromReview:false,spark:null};renderWiz('r')}
+  else if(w==='browse'){scf='all';sc.view='list';location.hash='#score';renderScore();scrollTo({top:0})}
+  else if(w==='mic')toggleMic();
+  else if(b.dataset.pick!=null){const q=QS[wz.i];wz.a[q.k]=wz.a[q.k]===b.dataset.pick?'':b.dataset.pick;saveDraft();$('wiz').querySelectorAll('[data-pick]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.pick===wz.a[q.k]));
+    if(wz.a[q.k]&&!q.more)setTimeout(()=>{if(wz.screen==='q'&&QS[wz.i]===q)cont()},350)}
+  else if(b.dataset.chip!=null){const f=$('wf');f.value=b.dataset.chip;wz.a.who=f.value;saveDraft()}
+  else if(b.dataset.goto!=null){wz.fromReview=true;go('q',+b.dataset.goto,'l')}
+  else if(b.dataset.as!=null){me=b.dataset.as;ls.set('pf-me',me);needMsg='';ls.set(draftKey(),JSON.stringify(wz));renderAll()}
+});
+$('wiz').addEventListener('input',e=>{const k=e.target.dataset?.k;if(!k)return;wz.a[k]=e.target.value;if(needMsg){needMsg='';$('need').textContent=''}saveDraft()});
+$('wiz').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&wz.screen==='q'){e.preventDefault();cont()}});
+{let sx=0,sy=0,ok=false;
+ $('wiz').addEventListener('pointerdown',e=>{ok=wz.screen==='q'&&!e.target.closest('input,textarea,button,.car');sx=e.clientX;sy=e.clientY});
+ $('wiz').addEventListener('pointerup',e=>{if(!ok)return;ok=false;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<60){dx<0?cont():back()}});}
+
+/* voice */
+let micOn=false;
+function setMic(on){micOn=on;const m=$('wiz').querySelector('[data-w="mic"]');if(m){m.setAttribute('aria-pressed',on);m.textContent=on?'■':'🎤';m.setAttribute('aria-label',on?'Stop listening':'Speak your answer')}}
+function toggleMic(){
+  if(!dict)return;
+  if(dict.active()){dict.stop().catch(()=>{});return}
+  dict.start().catch(err=>{const p=$('partial');if(p)p.textContent=err?.code==='not_granted'?'Voice is turned off for this page. You can type instead.':'Voice didn’t start. Try again or type.';if(err?.code==='unavailable'||err?.code==='not_granted')document.body.classList.remove('has-dict')});
+}
+function wireDictation(d){
+  dict=d;document.body.classList.add('has-dict');
+  d.onPartial(({text})=>{const p=$('partial');if(p)p.textContent=text});
+  d.onFinal(({text})=>{const f=$('wf');if(!f)return;const add=f.value?text:text.replace(/^\s+/,'');f.value=(f.value+add).slice(0,+f.maxLength||600);wz.a[f.dataset.k]=f.value;saveDraft();const p=$('partial');if(p)p.textContent=''});
+  d.onState(({state,reason})=>{setMic(state!=='idle');if(state==='idle'&&reason==='unavailable')document.body.classList.remove('has-dict')});
+}
+window.claude?.hot?.snapshot?.(()=>({wz}));
+{const boot=d=>{if(d?.wz&&d.wz.screen&&d.wz.screen!=='done')wz=d.wz;renderWiz()};window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{})}
+
+/* ---------- score view (card by card) ---------- */
+const CE={severity:'🔥',interest:'⚡',reach:'👥',solvable:'🛠️',business:'💰'};
+let sc={pid:null,c:0,dir:'r',view:'list'},scTimer=null;
+const myDone=pid=>complete(savedOf(keyFor(me,pid)));
+function firstOpen(r){const j=CRIT.findIndex(c=>!valid(r?.[c.k]));return j<0?0:j}
+function nextUnscored(fromPid){const ps=sorted(),i=Math.max(0,ps.findIndex(p=>p.id===fromPid));for(let s=1;s<=ps.length;s++){const p=ps[(i+s)%ps.length];if(!myDone(p.id))return p.id}return null}
+function openProblem(pid,dir){sc.view='card';sc.pid=pid;sc.c=firstOpen(myView(keyFor(me,pid)));sc.dir=dir||'r';renderScore()}
+function renderScore(){
+  const el=$('sco'),ps=sorted(),inTeam=team.includes(me);
+  if(!inTeam||!ps.length)sc.view='list';
+  $('slistv').hidden=sc.view!=='list';el.hidden=sc.view==='list';
+  if(sc.view==='list'){$('c-score').textContent=inTeam?`${ps.filter(p=>myDone(p.id)).length}/${ps.length}`:`–/${ps.length}`;renderList();return}
+  const done=inTeam?ps.filter(p=>myDone(p.id)).length:0;
+  $('c-score').textContent=inTeam?`${done}/${ps.length}`:`–/${ps.length}`;
+  if(!inTeam){el.innerHTML=`<div class="stage"><h2 class="q">Time to score</h2><p class="hint">${role==='mentor'?'Mentors don’t score. The team does, and you can watch progress on the Ranking tab.':me&&pin?'Your name isn’t on the team list.':'Tap your name at the top and enter your PIN to start scoring.'}</p></div>`;return}
+  if(!ps.length){el.innerHTML=`<div class="stage"><h2 class="q">Nothing to score yet</h2><p class="hint">${loaded?'Add some problems first.':'Loading…'}</p></div>`;return}
+  if(!sc.pid||!problems.has(sc.pid)){const first=ps.find(p=>!myDone(p.id));if(first)sc.pid=first.id,sc.c=firstOpen(myView(keyFor(me,first.id)));else sc.pid='done'}
+  const jump=`<div style="margin-top:16px"><button class="linkbtn" data-s="list">← All ideas (${done} of ${ps.length} scored)</button></div>`;
+  if(sc.pid==='done'){
+    const left=ps.reduce((n,p)=>n+doneBy(p.id).waiting.length,0);
+    const an=sc.dir?'in-r':'';sc.dir=null;
+    el.innerHTML=`<div class="stage ${an}"><div class="done"><div class="boom">🏁</div><h2>You scored them all!</h2>
+      <p class="muted">${left?`Waiting on ${left} more score${left>1?'s':''} from teammates. Results unlock on the Ranking tab when everyone is done.`:'Everyone is done. Check the Ranking tab!'}</p>
+      <div class="nav"><button class="pill back" data-s="list">See all ideas</button><button class="pill back" data-s="review">Look over my scores</button>${left?'':'<button class="pill pop" data-s="rank">See the ranking</button>'}</div></div>${jump}</div>`;
+    return;
+  }
+  const p=problems.get(sc.pid),k=keyFor(me,p.id),r=myView(k)||{},c=CRIT[sc.c],d=doneBy(p.id),idx=ps.indexOf(p);
+  const st=pending.has(k)?'<span class="saved">Saving…</span>':(!drafts.has(k)&&complete(scores.get(k)))?'<span class="saved">Saved ✓</span>':'';
+  const v=r[c.k];
+  const anim=sc.dir==='l'?'in-l':sc.dir==='r'?'in-r':'';sc.dir=null;
+  el.innerHTML=`<div class="stage ${anim}" id="sstage">
+    <div class="top"><span>Problem ${idx+1} of ${ps.length}</span><div class="dotsbar">${ps.map(q=>`<i class="${q.id===p.id?'now':myDone(q.id)?'on':''}"></i>`).join('')}</div></div>
+    <div class="pcard"><small>Score this problem${st}</small><h3>${esc(p.title)}</h3><p>${esc(p.what)}</p>${p.who?`<div class="who">Who has it: ${esc(p.who)}</div>`:''}
+      <div class="team">${d.done.length} of ${team.length} team members have scored this</div></div>
+    <div class="ccard">
+      <div class="cdots2">${CRIT.map((cc,j)=>`<i class="${j===sc.c?'now':valid(r[cc.k])?'on':''}"></i>`).join('')}</div>
+      <div class="top" style="margin-bottom:6px"><span>${sc.c+1} of 5</span></div>
+      <h3>${CE[c.k]} ${esc(c.n)}</h3><p class="hint" style="margin:0">Which sounds most true?</p>
+      <div class="stms" role="group" aria-label="${esc(c.n)}">${c.stm.map((txt2,i)=>`<button type="button" class="stm" data-k="${c.k}" data-v="${i+1}" aria-pressed="${v===i+1}">${esc(txt2)}</button>`).join('')}</div>
+    </div>
+    <div class="nav">
+      <button class="pill back" data-s="prev">← Back</button><span class="grow"></span>
+      <button class="linkbtn" data-s="skip">Skip problem</button>
+      <button class="pill go" data-s="next" ${valid(v)?'':'disabled style="opacity:.45"'}>${sc.c<4?'Next →':'Next problem →'}</button>
+    </div>
+    ${jump}</div>`;
+}
+function scoreGo(dir){
+  const ps=sorted();
+  if(dir>0){
+    if(sc.c<4){sc.c++;sc.dir='r';renderScore();return}
+    const n=nextUnscored(sc.pid);
+    if(n&&n!==sc.pid)openProblem(n,'r');else if(!n){sc.pid='done';sc.dir='r';renderScore()}else{const i=ps.findIndex(p=>p.id===sc.pid);openProblem(ps[(i+1)%ps.length].id,'r')}
+  }else{
+    if(sc.c>0){sc.c--;sc.dir='l';renderScore();return}
+    const i=ps.findIndex(p=>p.id===sc.pid);if(i>0){sc.pid=ps[i-1].id;sc.c=4;sc.dir='l';renderScore()}
+  }
+}
+$('sco').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.jump){openProblem(b.dataset.jump,'r');return}
+  const s=b.dataset.s;
+  if(s==='next'){clearTimeout(scTimer);scoreGo(1);return}
+  if(s==='prev'){clearTimeout(scTimer);scoreGo(-1);return}
+  if(s==='skip'){clearTimeout(scTimer);const ps=sorted(),i=ps.findIndex(p=>p.id===sc.pid);openProblem(ps[(i+1)%ps.length].id,'r');return}
+  if(s==='review'){openProblem(sorted()[0].id,'r');return}
+  if(s==='list'){clearTimeout(scTimer);sc.view='list';scf=null;renderScore();scrollTo({top:0});return}
+  if(s==='rank'){location.hash='#ranking';return}
+  if(!b.dataset.k||!team.includes(me)||!pin)return;
+  const v=+b.dataset.v;if(!valid(v))return;
+  const pid=sc.pid,k=keyFor(me,pid);
+  const cur={...(myView(k)||{})};
+  cur[b.dataset.k]=v;cur.scorer=me;cur.problemId=pid;cur.key=k;
+  clearTimeout(timers.get(k));
+  if(!complete(cur))drafts.set(k,cur);
+  else{drafts.delete(k);pending.set(k,cur);timers.set(k,setTimeout(()=>saveScore(k),600))}
+  renderScore();renderRanking();
+  const here=sc.pid,hc=sc.c;
+  clearTimeout(scTimer);
+  scTimer=setTimeout(()=>{if(sc.pid!==here||sc.c!==hc)return;
+    if(sc.c<4){const nx=CRIT.findIndex((cc,j)=>j>sc.c&&!valid(cur[cc.k]));sc.c=nx>0?nx:sc.c+1;sc.dir='r';renderScore()}
+    else if(complete(cur))scoreGo(1);
+    else{sc.c=firstOpen(cur);sc.dir='l';renderScore()}
+  },380);
+});
+{let sx=0,sy=0,okk=false;
+ $('sco').addEventListener('pointerdown',e=>{okk=!e.target.closest('button,summary');sx=e.clientX;sy=e.clientY});
+ $('sco').addEventListener('pointerup',e=>{if(!okk)return;okk=false;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<60){if(dx<0){const p=problems.get(sc.pid),r=p&&myView(keyFor(me,p.id));if(r&&valid(r[CRIT[sc.c].k]))scoreGo(1)}else scoreGo(-1)}});}
+
+function saveScore(k){
+  enqueue(async()=>{
+    const s=pending.get(k);if(!s||!complete(s))return;
+    const r=await rpc('save_score',{p_name:me,p_pin:pin,p_problem:s.problemId,p_severity:s.severity,p_interest:s.interest,p_reach:s.reach,p_solvable:s.solvable,p_business:s.business});
+    if(!r.ok)throw {message:errText(r.error)};
+    if(pending.get(k)===s){pending.delete(k);scores.set(k,s)}
+    await load();
+  }).then(ok=>{if(!ok)status('A score didn’t save. Tap it again to retry.');renderAll()});
+}
+/* ---------- ranking view ---------- */
+function renderRanking(){
+  $('weights').innerHTML=CRIT.map(c=>`<span>${c.n} · ${Math.round(c.w*100)}%</span>`).join('');
+  $('rankwarn').innerHTML='';
+  const ps=sorted(),done=allDone(),show=!!ranking&&(done||revealed||role==='mentor');
+  const totalNeeded=ps.length*team.length,totalIn=ps.reduce((s,p)=>s+doneBy(p.id).done.length,0);
+  $('c-rank')&&($('c-rank').textContent=show?'':'locked');
+  const progress=ps.map(p=>{const d=doneBy(p.id),pc=team.length?d.done.length/team.length*100:0;
+    return `<div class="who-row"><div><b>${esc(p.title)}</b>${d.waiting.length?`<span class="muted"> · waiting for ${d.waiting.map(esc).join(', ')}</span>`:''}</div><div><b>${d.done.length} of ${team.length}</b></div><div class="bar"><i style="width:${pc.toFixed(0)}%"></i></div></div>`}).join('');
+  if(!show){
+    $('rankhead').textContent='Results are hidden until everyone has scored';
+    $('ranksub').textContent=ps.length?`${totalIn} of ${totalNeeded} scores are in. The ranking appears here once every team member has scored every problem, so nobody’s scores can sway anyone else.`:'Add problems and score them first.';
+    $('top3').innerHTML='';
+    $('lockbox').innerHTML=`<div class="lock"><h3>Who has voted</h3>${progress||'<p class="muted">No problems yet.</p>'}
+      <p class="muted" style="margin:14px 0 0">If someone can’t finish, your mentor can open the results early.</p></div>`;
+    $('rlist').innerHTML='';return;
+  }
+  const all=ps.map(p=>({p,s:stats(p),d:doneBy(p.id)}));
+  const ranked=all.filter(x=>x.s).sort((a,b)=>b.s.total-a.s.total);
+  const waiting=all.filter(x=>!x.s);
+  $('lockbox').innerHTML=done?'':role==='mentor'?(revealed?`<div class="warn">Results are open to everyone early (${totalIn} of ${totalNeeded} scores in). <button class="btn ghost" data-reveal="hide">Hide them again</button></div>`
+      :`<div class="warn">Mentor view: the team can’t see this until everyone has scored (${totalIn} of ${totalNeeded} in). ${confirmReveal?`Show it to everyone now? <button class="btn danger" data-reveal="yes">Show results</button> <button class="btn ghost" data-reveal="no">Keep hidden</button>`:`<button class="btn ghost" data-reveal="ask">Show results to everyone early</button>`}</div>`)
+      :`<div class="warn">Your mentor opened the results early: ${totalIn} of ${totalNeeded} scores are in.</div>`;
+  $('rankhead').textContent=ranked.length?`Current leader: ${ranked[0].p.title}`:'Ranking';
+  $('ranksub').textContent=ranked.length?`${ranked.length} problem${ranked.length>1?'s':''} ranked. Weighted score out of 5, using these weights:`:'No finished scores yet.';
+  $('top3').innerHTML=ranked.slice(0,3).map((x,i)=>`<div class="podium"><div class="rk">#${i+1}</div><h3>${esc(x.p.title)}</h3><p>${esc(x.p.who)}</p><div class="big">${x.s.total.toFixed(2)} / 5</div></div>`).join('');
+  const row=(x,i)=>`<div class="rrow"><div class="n">${i+1}</div><div>
+      <h3>${esc(x.p.title)}</h3>
+      <div class="meta">Added by ${esc(x.p.author||'someone')} · ${x.d.done.length} of ${team.length} team members voted</div>
+      <p style="margin:8px 0 0;font-size:15px">${esc(x.p.what)}</p>
+      <div class="cbars">${CRIT.map(c=>`<div>${c.n}<div class="bar"><i style="width:${(x.s.avg[c.k]/5*100).toFixed(0)}%"></i></div>${x.s.avg[c.k].toFixed(1)}</div>`).join('')}</div>
+      ${x.s.n>1&&x.s.spread>=1.2?`<div class="flag">Big disagreement: worth talking about</div>`:''}
+      <details><summary>See each person’s scores</summary><div class="scroll"><table><thead><tr><th>Who</th>${CRIT.map(c=>`<th>${c.n}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+        ${x.s.per.map(q=>`<tr><td>${esc(q.who)}</td>${CRIT.map(c=>`<td>${q.r[c.k]}</td>`).join('')}<td><b>${q.t.toFixed(2)}</b></td></tr>`).join('')}
+      </tbody></table></div></details>
+    </div><div class="tot"><b>${x.s.total.toFixed(2)}</b><span class="muted"> / 5</span><div class="bar"><i style="width:${(x.s.total/5*100).toFixed(0)}%"></i></div></div></div>`;
+  $('rlist').innerHTML=ranked.map(row).join('')
+    +(waiting.length?`<h3 style="font-size:22px;margin-top:32px">Waiting for scores</h3><p class="muted" style="margin:4px 0 0">${waiting.map(x=>esc(x.p.title)).join(' · ')}</p>`:'');
+}
+$('lockbox').addEventListener('click',e=>{const r=e.target.dataset.reveal;if(!r)return;if(r==='ask')confirmReveal=true;if(r==='no')confirmReveal=false;
+  if(r==='yes'||r==='hide'){confirmReveal=false;enqueue(async()=>{const x=await rpc('set_reveal',{p_name:me,p_pin:pin,p_reveal:r==='yes'});if(!x.ok)throw {message:errText(x.error)};await load()},'Saving…');return}
+  renderRanking()});
+
+function renderAll(){renderNames();renderList();renderScore();renderRanking();if(wz.screen==='review'||wz.screen==='done')renderWiz()}
+function status(t){$('status').textContent=t}
+function showSynced(){if(lastSync){const t='Synced '+new Date(lastSync).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('synced').textContent=t;$('refresh').title=t+'. Tap to refresh.'}}
+renderAll();
+
+/* ---------- Supabase ---------- */
+async function rpc(fn,args){
+  const res=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+  if(!res.ok){let m='';try{m=(await res.json()).message}catch(e){}throw {message:'The server said no ('+res.status+(m?': '+m:'')+').'}}
+  return res.json();
+}
+function errText(c){return {bad_pin:'Your PIN didn’t work. Tap your name to sign in again.',locked:'Too many wrong PIN tries. Wait 15 minutes.',invalid:'Something in that didn’t look right. Check your answers.',not_a_voter:'Only team members can score.',not_allowed:'You’re not allowed to do that.',not_found:'That idea isn’t there any more.'}[c]||'Something went wrong. Try again.'}
+let queue=Promise.resolve(),keepMsg=false;
+function enqueue(job,label){
+  busy++;if(label)status(label);
+  const p=queue.then(job).then(()=>{if(busy<=1&&!keepMsg)status('');keepMsg=false;return true},e=>{status(e?.message||'Can’t reach the server. Check the internet and try again.');return false}).finally(()=>{busy--});
+  queue=p;return p;
+}
+async function load(){
+  if(!me||!pin){await loadTeam();return}
+  const st=await rpc('get_state',{p_name:me,p_pin:pin});
+  if(!st.ok){if(st.error==='bad_pin'){pin='';ls.set('pf-pin','')}throw {message:errText(st.error)}}
+  role=st.role;revealed=!!st.revealed;ranking=st.ranking||null;
+  everyone=st.team;team=st.team.filter(t=>t.role==='student').map(t=>t.name);
+  const w=st.weights;CRIT.forEach(c=>{const x=Number(w[c.k]);if(x>=0&&x<=1)c.w=x});
+  const np=new Map();for(const p of st.problems)np.set(p.id,{...p,doneBy:p.doneBy||[]});
+  const ns=new Map();for(const [pid,v] of Object.entries(st.myScores||{}))ns.set(keyFor(me,pid),{...v,scorer:me,problemId:pid,key:keyFor(me,pid)});
+  problems=np;scores=ns;loaded=true;lastSync=Date.now();
+  showSynced();renderAll();
+}
+async function loadTeam(){const t=await rpc('get_team',{});everyone=t;team=t.filter(x=>x.role==='student').map(x=>x.name);loaded=true;renderAll();if(!me||!pin){keepMsg=true;status('Tap your name at the top and enter your PIN to start.')}}
+function refresh(){enqueue(load,'Loading…')}
+$('refresh').addEventListener('click',refresh);
+(async()=>{
+  if('webkitSpeechRecognition' in window||'SpeechRecognition' in window)wireDictation(webDictation());
+  refresh();
+  setInterval(()=>{if(document.visibilityState==='visible'&&me&&pin&&!busy&&!pending.size&&Date.now()-lastSync>25000)enqueue(load)},5000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&pin&&!busy&&Date.now()-lastSync>10000)enqueue(load)});
+})();
+/* browser speech-to-text, shaped like the dictation interface used above */
+function webDictation(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,on=false;const h={p:[],f:[],s:[]};
+  const emit=(k,x)=>h[k].forEach(fn=>fn(x));
+  return {
+    active:()=>on,
+    start(){return new Promise((res,rej)=>{try{rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.continuous=true;
+      rec.onstart=()=>{on=true;emit('s',{state:'listening'});res()};
+      rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)emit('f',{text:' '+r[0].transcript.trim()});else interim+=r[0].transcript}emit('p',{text:interim})};
+      rec.onerror=e=>{if(!on)rej({code:e.error==='not-allowed'?'not_granted':'upstream_error'})};
+      rec.onend=()=>{on=false;emit('p',{text:''});emit('s',{state:'idle',reason:'stopped'})};
+      rec.start()}catch(err){rej({code:'unavailable'})}})},
+    stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()},
+    onPartial(fn){h.p.push(fn)},onFinal(fn){h.f.push(fn)},onState(fn){h.s.push(fn)}
+  };
+}
+}
+</script>
+</body>
+</html>
